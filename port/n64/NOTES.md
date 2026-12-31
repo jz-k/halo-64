@@ -765,6 +765,10 @@ frustum, far limit and clusters work as before.
   float (no lockstep netplay to keep bit-identical).
 - Halo updates and poses every object every tick: parked vehicles, plants
   and far AI bipeds now skip what cannot have changed or is not seen.
+  Behind the carnage report, which shows no world, no object is updated
+  (`n64_game_report_stands`): the bodies of 16 players, all killed as it
+  begins, took some 38 ms a tick there, half a minute later too. They rest
+  from its second tick on: `unit_kill` only marks a unit, its update kills it.
 - Nothing draws particles, contrails or widgets on the N64: their
   creators return NONE (Halo's callers already handle a full pool).
 - What is left at four players is the game itself: bipeds (~3 ms each a
