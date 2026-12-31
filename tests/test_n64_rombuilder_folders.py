@@ -201,6 +201,11 @@ class FolderTests(unittest.TestCase):
         (self.template / "sc64/c.txt").unlink()
         self.assertEqual((self.build().notes, self.there()), ([], self.whole()))
 
+    def test_a_read_only_kit_is_written_as_files_that_can_be_replaced(self):
+        (self.template / "README.txt").chmod(0o444)
+        self.build()
+        self.assertTrue((self.kit / "README.txt").stat().st_mode & 0o200)
+
     def test_a_full_disk_leaves_the_earlier_file_whole(self):
         self.build()
         write(self.template, {"README.txt": b"how 2"})
