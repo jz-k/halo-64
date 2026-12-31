@@ -418,6 +418,20 @@ static boolean n64_quit_to_title;
 pads' presses each frame): A or START 1, B 2 */
 static int n64_report_pressed;
 
+/* whether the report stands: its view shows no world (n64_render_game.c
+render_frame), so the objects rest (objects.c objects_update). The dead bodies
+of 16 players took 38 ms a tick there (in the emulator). An online game goes
+on as it does for its other players */
+int n64_game_report_stands(
+	void)
+{
+#ifdef HALO_N64_ONLINE
+	return 0;
+#else
+	return n64_game_engine_postgame_state() >= 2 && !n64_firefight_active();
+#endif
+}
+
 /* game_engine.c's: the report's presses since the last call (0 none) */
 int n64_game_report_take(
 	void)
