@@ -613,6 +613,59 @@ class BuilderTests(unittest.TestCase):
             builder.run()
         self.assertEqual(builder.calls, [])
 
+    def test_a_work_folder_of_somebody_else_is_told_with_what_to_do(self):
+        builder = self.builder(["multiplayer"])
+        write = Path.write_bytes
+        for closed in (builder.work, builder.work / "logs", builder.work / "receipts"):
+            def refuse(path, data):
+                if path.parent == closed:
+                    raise PermissionError(13, "Access is denied", str(path))
+                return write(path, data)
+            with self.subTest(closed.name), patch.object(Path, "write_bytes", refuse), \
+                    self.assertRaises(rb.BuildError) as said:
+                builder.run()
+            self.assertIn(f"nothing can be written in {closed}", str(said.exception))
+            self.assertIn(f"Delete {builder.work} ", str(said.exception))
+            self.assertEqual(builder.calls, [])
+
+    def test_a_refused_file_is_explained(self):
+        builder = self.builder(["multiplayer"])
+        builder.work.mkdir()
+        code = "import sys; open(sys.argv[1], 'w').write(\"PermissionError: [WinError 5] Access is denied: 'a.map'\"); sys.exit(1)"
+        builder.worker_command = lambda module, arguments, log: [sys.executable, "-c", code, str(log)]
+        with self.assertRaises(rb.BuildError) as said:
+            rb.RomBuilder.run_worker(builder, "Compressing a", "compress_map", ["a.map"])
+        self.assertIn("Access is denied: 'a.map'", str(said.exception))
+        self.assertIn(f"delete the builder's work folder, {builder.work}", str(said.exception))
+
+    def test_a_worker_waits_for_a_refused_file(self):
+        made, target = self.root / "made", self.root / "a.map"
+        refusals = [PermissionError(13, "Access is denied"), None]
+        replace = rb.os.replace
+        def busy(source, wanted):
+            error = refusals.pop(0) if refusals else None
+            if error:
+                raise error
+            replace(source, wanted)
+        def compress(path):
+            made.write_bytes(b"compressed")
+            rb.os.replace(made, path)
+        with patch("tools.n64.compress_map.compress", compress), patch.object(rb.os, "replace", busy), \
+                patch("tools.n64.toolpaths.WINDOWS", True), patch("tools.n64.toolpaths.time.sleep"):
+            self.assertEqual(rb.run_worker(["compress_map", str(target)]), 0)
+        self.assertEqual(target.read_bytes(), b"compressed")
+
+    def test_a_read_only_package_leaves_no_read_only_file(self):
+        module = self.root / "package" / rb.MODULES[0]
+        module.parent.mkdir()
+        module.write_bytes(b"DSO1")
+        module.chmod(0o444)
+        tree = self.root / "tree"
+        tree.mkdir()
+        with patch.object(rb, "module_files", return_value=([module], None)):
+            self.builder(["multiplayer"]).add_modules(tree, "multiplayer")
+        self.assertTrue((tree / module.name).stat().st_mode & 0o200)
+
     def test_the_font_is_said_to_be_optional(self):
         said = []
         builder = self.builder(["multiplayer"])
