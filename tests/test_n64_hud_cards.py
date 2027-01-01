@@ -452,9 +452,20 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(said[1:], ["part 0"] * 3)
 
     def test_the_panels_colour(self):
-        """deep enough for light digits, whole (the panel's texels alone are see-through); Halo's blue and orange"""
+        """whole (the panel's texels alone are see-through): Halo's blue as the shield bar's middle, its orange deep"""
         said = self.said(["color 962896ff", "color 96ff8c00", "color 0", "color ffffffff"])
-        self.assertEqual(said, ["deep ff1053b2", "deep ffb24b00", "deep ff000000", "deep ffb2b2b2"])
+        self.assertEqual(said, ["deep ff3678b7", "deep ffb24b00", "deep ff000000", "deep ffb2b2b2"])
+
+    def test_the_panel_flashes_without_a_jump(self):
+        """from Halo's blue to its orange and on to red in 255 steps: no channel moves by more than a few at once"""
+        ways = (0x2896FF, 0xFF8C00), (0xFF8C00, 0xFF0000)
+        for first, last in ways:
+            mixed = [[(a * (255 - k) + b * k) // 255 for a, b in zip(first.to_bytes(3, "big"), last.to_bytes(3, "big"))]
+                     for k in range(256)]
+            said = self.said([f"color 96{bytes(color).hex()}" for color in mixed])
+            deep = [bytes.fromhex(line.split()[1])[1:] for line in said]
+            self.assertEqual(len(deep), 256)
+            self.assertLessEqual(max(abs(a - b) for one, two in zip(deep, deep[1:]) for a, b in zip(one, two)), 4)
 
     def test_the_lists_lines_fit_the_programs(self):
         for across in SETS.values():

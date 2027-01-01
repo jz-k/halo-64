@@ -3827,18 +3827,23 @@ static __attribute__((noinline)) void load_texels(const surface_t *surface, int 
 	hud.tmem_t1 = t1;
 }
 
-/* a panel's colour as split screen has it: Halo's light blue, and the orange
-of few rounds left, deep enough for the light digits (40, 150, 255 is 16, 83,
-178), and not see-through but by the panel's texels */
+/* a panel's colour as split screen has it, not see-through but by the panel's
+texels. The orange of few rounds left is made deep enough for the light digits
+(255, 140, 0 is 178, 75, 0). Halo's light blue (40, 150, 255) gets the middle of
+the shield bar's (54, 120, 183). Between them, as when the panel flashes, it is
+as much the one or the other as it is blue */
 static unsigned long deep_color(unsigned long argb)
 {
+	int blue = (int)channel(argb, 0) - (int)channel(argb, 16);
 	unsigned long deep = 0xFF000000;
 
+	blue = blue < 0 ? 0 : blue > 215 ? 215 : blue;
 	for (int shift = 0; shift < 24; shift += 8)
 	{
-		unsigned c = channel(argb, shift);
+		int c = (int)channel(argb, shift);
+		int dark = c * (255 + c) * 7 / 5100;
 
-		deep |= (unsigned long)(c * (255 + c) * 7 / 5100) << shift;
+		deep |= (unsigned long)(dark + (30 + c * 3 / 5 - dark) * blue / 215) << shift;
 	}
 	return deep;
 }
