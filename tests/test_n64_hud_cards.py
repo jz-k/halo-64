@@ -34,6 +34,10 @@ CLEAR = {
 }
 
 PROGRAM = r"""
+#include "libdragon.h"
+static unsigned last_prim;
+#undef rdpq_set_prim_color
+#define rdpq_set_prim_color(c) (last_prim = (c))
 #include "n64_hud.c"
 #undef fopen
 static float squeeze = 1.f, across = 1.f, down = .5f;
@@ -102,7 +106,7 @@ static void unit_interface(int player)
 }
 /* lines in: "map <name> <views> <squeeze> <pixels across for a unit> <full width>",
 "lines <pixels down for a unit>", "at <the anchor's x> <y>",
-"part <image> <its place in its tag> <digit's place> <digit>", "color <argb>",
+"part <image> <its place in its tag> <digit's place> <digit>", "color <argb>", "drawn" (the last thing's colour and alpha),
 "window <a view's left, top, right, bottom>", "early <image>" (asked for early, then as a nav point's distance is),
 "quad <image> <its left, top, right, bottom in pixels> <the same in the half-size set's texels>", "meter" as quad */
 int main(void)
@@ -147,7 +151,9 @@ int main(void)
 			printf("distance %d %d\n", sprite, hud.sprites[image] != NULL);
 		}
 		else if (!strcmp(what, "color"))
-			scanf("%lx", &color), printf("deep %08lx\n", deep_color(color));
+			scanf("%lx", &color);
+		else if (!strcmp(what, "drawn"))
+			printf("drawn %08x\n", last_prim);
 		else if (!strcmp(what, "quad") || !strcmp(what, "meter"))
 		{
 			struct n64_hud_quad in = {0};
@@ -452,9 +458,24 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(said[1:], ["part 0"] * 3)
 
     def test_the_panels_colour(self):
-        """deep enough for light digits, whole (the panel's texels alone are see-through); Halo's blue and orange"""
-        said = self.said(["color 962896ff", "color 96ff8c00", "color 0", "color ffffffff"])
-        self.assertEqual(said, ["deep ff1053b2", "deep ffb24b00", "deep ff000000", "deep ffb2b2b2"])
+        """a card's panel has the colour of Halo's own (its HUD tags' blue and orange, 220 and 200 of 255 strong), as
+        the same image drawn as an ordinary quad has; and the strength of Halo's picture (191 to 136 of 255)"""
+        for colour in "dc2896ff", "c82896ff", "dcff552b", "c8ff0000":
+            for image in IMAGES["panel"], IMAGES["grenades' panel"]:
+                said = self.said(["map map 2 1 1 1", "at 60 18", f"color {colour}", f"part {image} -1 -1 0 0", "drawn",
+                                  f"quad {image} 0 0 64 16 0 0 64 16", "drawn"])
+                card, quad = (line for line in said if line.startswith("drawn"))
+                with self.subTest(colour, image=image):
+                    self.assertIn("part 1", said)
+                    self.assertEqual(card, quad)
+                    self.assertEqual(card[-2:], colour[:2])
+        for name, across in SETS.items():
+            for grenades in range(2):
+                rows = hud_cards.face(across, grenades, False)
+                inside = [max(row) for row in rows[1:-1]]
+                with self.subTest(name, grenades=grenades):
+                    self.assertEqual(inside, sorted(inside, reverse=True))
+                    self.assertTrue(136 <= inside[-1] < inside[0] <= 191, inside)
 
     def test_the_lists_lines_fit_the_programs(self):
         for across in SETS.values():
