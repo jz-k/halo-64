@@ -760,6 +760,8 @@ frustum, far limit and clusters work as before.
 - A level without a table, a cell that people do not get to, and an eye within
   0.11 unit of the level's solid (`eye_open`, n64_render_game.c: the near
   plane may cut through the wall there) draw everything.
+  The tool leaves those eyes out too (`NEAR_SOLID` in sight_table.c, a little
+  less for the rounding): what is seen from there alone is hidden.
 - Objects (`object_hidden`), in a table with the second part that
   `level_sight.py objects` adds (`struct sight_objects`): a bit for the box
   about each piece of the map's scenery, each of its lamps and each place where
@@ -776,13 +778,20 @@ frustum, far limit and clusters work as before.
   proof is of its faces, not of what is in it. In the air above, across a square
   without ground, seen from a cell without a row: it is drawn. The game does not
   know of it: only the drawing is left out.
+- To look for a missing part, draw the same moment with and without the table.
+  Two things look like one and are none. What moves differs, so the player and
+  the time must stand still. And the ground's near tiles are read some pictures
+  later and can take turns in their places (`TILE_SLOTS`), so build without them
+  for this. A guess at the cause is no proof: name the batch that is left out
+  there, and look at whether it has pixels in the place.
 - Levels streamed from the cartridge have none.
 - Cells that see alike share a row; joining more of them saves bytes and only
   adds batches (`--rows`).
 - `make --fine` has cells of 2 x 2 x 2 units and proves with solids of half the
-  size, for a level of small rooms with doorways. It holds for both of a map's
-  levels, the lighter one of 3 and 4 players too; `--rows 0` or `--low-rows 0`
-  leaves one of the two out.
+  size, for a level of small rooms with doorways. On Chill Out a cell hides 38 %
+  of the level's batches on average, with the cells of 4 x 4 x 2 units 25 %. It
+  holds for both of a map's levels, the lighter one of 3 and 4 players too;
+  `--rows 0` or `--low-rows 0` leaves one of the two out.
 - `convert.py` packs a table with the second part: the rows (`packed`), each as
   what differs from a row before it, half the bytes in memory; and no edges of
   the grid where no cell has a row (`cropped`): people get to a small part of
