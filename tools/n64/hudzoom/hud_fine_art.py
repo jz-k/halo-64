@@ -27,10 +27,6 @@ GRIDS = ("640x240", "640x240-ws", "640x480", "640x480-ws")
 WS = 0.75
 SAMPLES = 8     # a unit, both ways
 REACH = 40      # units from the middle to the picture's edge
-# 480 lines on an interlaced television: a level line one line high is in every
-# second picture alone. True: a quarter of its strength above and below it too
-# (hud_zoom_gen.py --soft-lines)
-SOFT_LINES = False
 
 
 def rnd(v):
@@ -87,8 +83,9 @@ class Drawing:
         self.fill((self.x >= x0) & (self.x <= x1) & (self.y >= y0) & (self.y <= y1), 1.0, mirror)
 
     def level(self, y, x0, x1, mirror="xy"):
-        """a level line: a row; at 480 lines with SOFT_LINES half a line more"""
-        half = 1.0 if self.low else 0.75 if SOFT_LINES else 0.5
+        """a level line: a row; at 480 lines a quarter of its strength above and below it too: an interlaced
+        television shows a line one line high in every second picture alone"""
+        half = 1.0 if self.low else 0.75
         self.box(self.edge_x(x0), self.edge_x(x1), self.row(y) - half, self.row(y) + half, mirror)
 
     def upright(self, x, y0, y1, mirror="xy"):
