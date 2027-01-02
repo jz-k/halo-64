@@ -1,0 +1,52 @@
+# Our own copy's test of a prepared merge: the host tests and the programs of
+# the commit under this one. Read only; it publishes nothing.
+name: Joint test
+on:
+  push:
+    branches: ["joint-*"]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout -q HEAD~1 && git log -1 --format='tested %H tree %T'
+      - run: tools/release/container.sh tests
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: git checkout -q HEAD~1 && git log -1 --format='tested %H tree %T'
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/release/sdk
+          key: sdk-${{ hashFiles('tools/release/sources.sh', 'tools/release/container.sh', 'tools/release/programs.sh', 'tools/n64/rombuilder_unix.py', 'port/n64/devtools/*libdragon-*.patch') }}
+      - run: tools/release/container.sh programs build/release/programs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs
+          path: build/release/programs
+          retention-days: 7
+      # the order files, filled again from this build (tools/n64/function_order.py refill), for a later commit
+      - run: |
+          for c in multiplayer campaign online custom pc-expansion; do
+            d=build/n64/$c; [ $c = multiplayer ] && d=build/n64
+            s=32; case $c in multiplayer|campaign) s=16;; esac
+            mkdir -p orders && gzip -c $d/halo.elf.map > orders/$c.map.gz
+            python3 -m tools.n64.function_order refill port/n64/order/$c.ld --spare $s --elf $d/halo.elf || echo "refill of $c failed"
+          done
+          mkdir -p orders && cp port/n64/order/*.ld orders/ && git diff --stat
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: orders
+          path: orders
+          retention-days: 7
